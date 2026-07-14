@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APSI Cyber CTF — Capture The Flag</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d;
+    --green: #3fb950; --amber: #d29922; --red: #f85149;
+    --blue: #58a6ff; --text: #c9d1d9; --dim: #8b949e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; padding: 20px; max-width: 900px; margin: 0 auto; }
+  code, .mono { font-family: 'Consolas', 'Courier New', monospace; }
+  header { text-align: center; padding: 24px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); margin-bottom: 20px; }
+  header h1 { color: var(--green); font-family: 'Consolas', monospace; font-size: 1.7em; letter-spacing: 1px; }
+  header p { color: var(--dim); margin-top: 6px; }
+  .statusbar { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 16px; font-family: 'Consolas', monospace; }
+  .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 18px; font-size: 1.05em; }
+  .stat b { color: var(--green); }
+  #timer.warning b { color: var(--amber); }
+  #timer.danger b { color: var(--red); }
+  button { background: #21762f; color: #fff; border: none; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 0.95em; font-family: inherit; }
+  button:hover { filter: brightness(1.15); }
+  button.secondary { background: #30363d; }
+  button.hintbtn { background: #6e5308; }
+  .level-header { margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--border); display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
+  .level-header h2 { font-size: 1.2em; }
+  .level-header span { color: var(--dim); font-size: 0.85em; }
+  .lv0 h2 { color: var(--blue); } .lv1 h2 { color: var(--green); }
+  .lv2 h2 { color: var(--amber); } .lv3 h2 { color: var(--red); }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+  .card.solved { border-color: var(--green); }
+  .card-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; cursor: pointer; user-select: none; }
+  .card-head:hover { background: #1c2229; }
+  .card-head .title { font-weight: 600; }
+  .card.solved .title::before { content: "✔ "; color: var(--green); }
+  .pts { font-family: 'Consolas', monospace; color: var(--amber); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 2px 10px; font-size: 0.85em; white-space: nowrap; }
+  .card.solved .pts { color: var(--green); }
+  .card-body { display: none; padding: 0 16px 16px; border-top: 1px solid var(--border); }
+  .card.open .card-body { display: block; }
+  .card-body p { margin: 12px 0; line-height: 1.55; }
+  .cipher { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; font-family: 'Consolas', monospace; font-size: 0.95em; word-break: break-all; margin: 10px 0; color: #e6edf3; }
+  pre.cipher { white-space: pre-wrap; word-break: normal; }
+  .email { background: #fdfdf5; color: #24292f; border-radius: 8px; padding: 14px 16px; margin: 10px 0; font-size: 0.92em; line-height: 1.5; }
+  .email .hdr { color: #57606a; font-size: 0.88em; border-bottom: 1px solid #d0d7de; padding-bottom: 8px; margin-bottom: 8px; }
+  .email a { color: #0969da; }
+  .flagrow { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .flagrow input { flex: 1; min-width: 220px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 9px 12px; color: var(--text); font-family: 'Consolas', monospace; font-size: 0.95em; }
+  .flagrow input:focus { outline: none; border-color: var(--blue); }
+  .feedback { margin-top: 8px; font-size: 0.92em; min-height: 1.2em; font-family: 'Consolas', monospace; }
+  .feedback.ok { color: var(--green); } .feedback.bad { color: var(--red); }
+  .hintbox { background: #2d2508; border: 1px solid #6e5308; border-radius: 8px; padding: 10px 14px; margin-top: 10px; font-size: 0.92em; color: #e3c66b; }
+  .hintrow { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .tag { font-size: 0.75em; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
+  .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 12px 0; }
+  .part { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .part b { color: var(--blue); display: block; margin-bottom: 6px; font-size: 0.85em; }
+  .part code { word-break: break-all; font-size: 0.9em; }
+  #teamModal { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  #teamModal .box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 32px; text-align: center; max-width: 420px; width: 90%; }
+  #teamModal input { width: 100%; margin: 16px 0; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; color: var(--text); font-size: 1em; }
+  #winBanner { display: none; text-align: center; background: #12261a; border: 1px solid var(--green); border-radius: 12px; padding: 24px; margin: 20px 0; }
+  #winBanner h2 { color: var(--green); }
+  .rules { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 8px; line-height: 1.6; }
+  .rules li { margin: 6px 0 6px 18px; }
+  .flagfmt { color: var(--green); font-family: 'Consolas', monospace; }
+</style>
+</head>
+<body>
+
+<div id="teamModal">
+  <div class="box">
+    <h2 style="color:var(--green); font-family:Consolas,monospace;">// TEAM REGISTRATION</h2>
+    <p style="margin-top:10px; color:var(--dim);">Pick a team name to enter the arena.</p>
+    <input id="teamInput" type="text" maxlength="30" placeholder="e.g. The Firewalls" onkeydown="if(event.key==='Enter')registerTeam()">
+    <button onclick="registerTeam()">Enter the Arena →</button>
+  </div>
+</div>
+
+<header>
+  <h1>&gt;_ APSI CYBER CTF</h1>
+  <p>AP Cybersecurity Summer Institute — Sample Capture The Flag</p>
+  <div class="statusbar">
+    <div class="stat">TEAM: <b id="teamName">—</b></div>
+    <div class="stat">SCORE: <b id="score">0</b></div>
+    <div class="stat">SOLVED: <b id="solvedCount">0</b>/<span id="totalCount"></span></div>
+    <div class="stat" id="timer">TIME: <b id="timeLeft">60:00</b></div>
+  </div>
+  <div style="margin-top:12px;">
+    <button id="startBtn" onclick="startTimer()">▶ Start 60-Minute Clock</button>
+    <button class="secondary" onclick="showScorecard()">📋 Copy Scorecard</button>
+    <button class="secondary" onclick="resetGame()">Reset Game</button>
+  </div>
+</header>
+
+<div id="scoreModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:11; align-items:center; justify-content:center;">
+  <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:24px; max-width:560px; width:92%;">
+    <h3 style="color:var(--green); font-family:Consolas,monospace;">// TEAM SCORECARD</h3>
+    <p style="color:var(--dim); font-size:0.9em; margin:8px 0;">Copy this and submit it to your instructor.</p>
+    <textarea id="scoreText" readonly style="width:100%; height:260px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px; font-family:Consolas,monospace; font-size:0.82em;"></textarea>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button onclick="copyScorecard()">Copy to Clipboard</button>
+      <button class="secondary" onclick="document.getElementById('scoreModal').style.display='none'">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="winBanner">
+  <h2>🏁 ALL FLAGS CAPTURED!</h2>
+  <p style="margin-top:8px;">Report your final score and time to your instructor. Well played.</p>
+</div>
+
+<div class="rules">
+  <strong style="color:var(--blue);">HOW A CTF WORKS</strong>
+  <ul>
+    <li>Each challenge hides a <b>flag</b> — a string that looks like <span class="flagfmt">flag{some_text_here}</span>.</li>
+    <li>Solve the puzzle to find the flag, type it in the box, and press Submit. Correct flags earn points.</li>
+    <li>Flags are <b>not case-sensitive</b>, but everything else must match exactly — including the <span class="flagfmt">flag{ }</span> wrapper.</li>
+    <li>Stuck? Hint 1 is free. Hint 2 costs 10 points. Struggling is part of the game — talk it out as a team.</li>
+    <li><b>Team strategy:</b> there are more challenges than one person can finish. Split up by level or by strength — trivia, ciphers, forensics — then regroup on the hard ones.</li>
+    <li>You are <b>not expected to finish everything</b>. Real CTFs are the same way. Score what you can.</li>
+    <li>You may use the internet and tools like <a href="https://gchq.github.io/CyberChef/" target="_blank" style="color:var(--blue);">CyberChef</a>. That's not cheating — that's cybersecurity.</li>
+  </ul>
+</div>
+
+<div id="challenges"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!--  Well, well, well. Someone knows how to read a page's source code.  -->
+<!--  That instinct will serve you well. Here is your reward:            -->
+<!--                                                                     -->
+<!--          flag{always_view_the_source}                               -->
+<!--                                                                     -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+
+<script>
+"use strict";
+
+// Flags are stored as hashes — no peeking! (Except that one comment. You earned that.)
+function djb2(s) { let h = 5381; for (const ch of s) h = ((h*33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(16); }
+
+// For challenge 2.13 — type revealFlag() in the DevTools console.
+window.revealFlag = function() { return "flag{console_cowboy}"; };
+
+const CHALLENGES = [
+  // ═══════════ LEVEL 0 — BOOT CAMP ═══════════
+  { id:"c01", level:0, pts:10, title:"0.1 — Hello, Flag",
+    body:`<p>Welcome to your first CTF challenge. There is no puzzle here — this one just teaches you the mechanics.</p>
+          <p>Your first flag is, quite literally: <span class="cipher" style="display:inline-block;padding:4px 10px;">flag{welcome_to_the_arena}</span></p>
+          <p>Copy it into the box below <em>exactly</em> and press Submit. Watch what happens to your score.</p>`,
+    hashes:["e3580dd1"],
+    hints:["Copy the entire thing, curly braces included.","Seriously, it's right there. flag{welcome_to_the_arena}"] },
+
+  { id:"c02", level:0, pts:10, title:"0.2 — Flag Format",
+    body:`<p>Sometimes a challenge gives you the <em>answer</em> but you have to wrap it in flag format yourself.</p>
+          <p>A teammate found a sticky note on a suspect's monitor. It reads: <span class="cipher" style="display:inline-block;padding:4px 10px;">submit_me</span></p>
+          <p>Submit that as a properly formatted flag.</p>`,
+    hashes:["a0ed1acc"],
+    hints:["Flags look like flag{something}. Wrap the note's text.","Submit exactly: flag{submit_me}"] },
+
+  { id:"c03", level:0, pts:10, title:"0.3 — Case Closed",
+    body:`<p>One more mechanic: flags in this game are <b>not case-sensitive</b>.</p>
+          <p>Prove it by submitting this flag — typed however you like:</p>
+          <div class="cipher">FLAG{CAPS_DONT_MATTER}</div>`,
+    hashes:["5afc31c4"],
+    hints:["Type it in all caps, all lowercase, or a mix. All work.","flag{caps_dont_matter}"] },
+
+  // ═══════════ LEVEL 1 — WARM-UP ═══════════
+  { id:"c11", level:1, pts:20, title:"1.1 — Know Your Adversary <span class='tag'>CED 1.1.A</span>",
+    body:`<p>A high school student downloads a pre-built DDoS tool from an online forum and launches it against a gaming server to gain attention from peers.</p>
+          <p>What type of adversary is this? Submit as <code>flag{two_words_with_underscore}</code>.</p>`,
+    hashes:["39c277d1","f5576f4e"],
+    hints:["Low skill, borrowed tools, wants clout. The CED has a two-word name for this.","It rhymes (loosely) with 'script city'. flag{script_kiddie}"] },
+
+  { id:"c12", level:1, pts:20, title:"1.2 — For the Cause <span class='tag'>CED 1.1.A</span>",
+    body:`<p>A group defaces a corporation's website to protest the company's environmental practices. They publicly state their actions are justified to protect the planet.</p>
+          <p>What type of adversary is this? Submit as <code>flag{one_word}</code>.</p>`,
+    hashes:["75e4b64b"],
+    hints:["Activism + hacking. Portmanteau.","flag{hacktivist}"] },
+
+  { id:"c13", level:1, pts:20, title:"1.3 — The Enemy Within <span class='tag'>CED 1.1.A</span>",
+    body:`<p>A company employee with valid login credentials copies sensitive files and sells them after being promised money by an outside group.</p>
+          <p>What type of adversary is this? Submit as <code>flag{answer}</code>.</p>`,
+    hashes:["8d7b0ae3","83f4a8e0","2492c161"],
+    hints:["They didn't break in — they were already inside, with a badge.","flag{insider_threat} (or insider_adversary)"] },
+
+  { id:"c14", level:1, pts:20, title:"1.4 — Fear Factory <span class='tag'>CED 1.1.A</span>",
+    body:`<p>An attack shuts down the electrical grid of a major city to create political fear and instability.</p>
+          <p>What type of adversary is most aligned with this motivation? Submit as <code>flag{one_word}</code>.</p>`,
+    hashes:["95308ec2"],
+    hints:["Their goal isn't money — it's fear, at scale, for political ends.","flag{cyberterrorist}"] },
+
+  { id:"c15", level:1, pts:20, title:"1.5 — Deep Pockets <span class='tag'>CED 1.1.A</span>",
+    body:`<p>Security analysts discover an attack that used advanced zero-day exploits and required significant funding, coordination, and classified intelligence.</p>
+          <p>What type of adversary is most likely responsible? Submit as <code>flag{answer}</code>.</p>`,
+    hashes:["500d521a","4e17f98"],
+    hints:["Who can afford zero-days and has intelligence agencies on staff?","flag{state_adversary}"] },
+
+  { id:"c16", level:1, pts:20, title:"1.6 — Crime, Incorporated <span class='tag'>CED 1.1.A</span>",
+    body:`<p>A criminal group encrypts a hospital's files and demands payment to restore access. Investigators trace the payments to a network operating across multiple countries.</p>
+          <p>What type of adversary is this? Submit as <code>flag{answer}</code>.</p>`,
+    hashes:["1491524f","490b7f6b"],
+    hints:["Ransomware for profit, across borders. The CED name has three words.","flag{transnational_criminal_organization} — flag{transnational} also works."] },
+
+  { id:"c17", level:1, pts:20, title:"1.7 — Three Pillars",
+    body:`<p>The CIA triad is the foundation of cybersecurity: <b>C</b>onfidentiality, <b>I</b>ntegrity, <b>A</b>vailability.</p>
+          <p>A hospital discovers that patient records were <em>altered</em> — dosages changed, allergies deleted. Which pillar of the triad was violated? Submit as <code>flag{pillar}</code>.</p>`,
+    hashes:["4e523f68"],
+    hints:["The data wasn't stolen or taken offline — it was changed.","flag{integrity}"] },
+
+  { id:"c18", level:1, pts:20, title:"1.8 — Port of Call",
+    body:`<p>Every network service listens on a numbered port. Your browser is using one right now for every secure (HTTPS) website you visit.</p>
+          <p>What is the standard port number for HTTPS? Submit as <code>flag{number}</code>. (Searching the web is allowed — that's the point.)</p>`,
+    hashes:["61e9cd5c"],
+    hints:["It's a three-digit number. HTTP uses 80; HTTPS uses...","flag{443}"] },
+
+  { id:"c1u21", level:1, pts:20, title:"1.9 — Hold the Door <span class='tag'>CED 2.2</span>",
+    body:`<p>An employee badges into a secure server room. A stranger carrying a large box hurries in behind them before the door closes — without badging in.</p>
+          <p>What physical attack is this? Submit as <code>flag{one_word}</code>.</p>`,
+    hashes:["98bbb88d"],
+    hints:["Following someone through a secured door, uninvited. Think of driving too close behind a car.","flag{tailgating}"] },
+
+  { id:"c1u22", level:1, pts:20, title:"1.10 — One Person's Trash <span class='tag'>CED 2.2</span>",
+    body:`<p>An attacker searches a company's trash bins and recovers discarded printouts of employee rosters and an old network diagram.</p>
+          <p>What attack technique is this? Submit as <code>flag{two_words}</code>.</p>`,
+    hashes:["dba7b4f7","75eea988"],
+    hints:["No hacking required — just gloves and a lack of shame.","flag{dumpster_diving}"] },
+
+  { id:"c1u23", level:1, pts:20, title:"1.11 — Risky Business <span class='tag'>CED 2.1</span>",
+    body:`<p>A school district can't eliminate the risk of a ransomware attack, so it purchases a cyber insurance policy that will cover recovery costs if one occurs.</p>
+          <p>Which risk management strategy is this — avoid, transfer, mitigate, or accept? Submit as <code>flag{strategy}</code>.</p>`,
+    hashes:["6a9b644","2b6a3858"],
+    hints:["The risk didn't shrink — someone else agreed to carry the cost.","flag{transfer}"] },
+
+  { id:"c1u24", level:1, pts:20, title:"1.12 — Caught on Camera <span class='tag'>CED 2.4</span>",
+    body:`<p>Security controls are classified by function: <b>preventive</b> (stop it), <b>detective</b> (notice it), <b>corrective</b> (fix it).</p>
+          <p>A camera system records everyone entering the data center, and footage is reviewed after an incident. Which control function is this? Submit as <code>flag{function}</code>.</p>`,
+    hashes:["87f24592"],
+    hints:["The camera doesn't stop anyone — it catches what happened.","flag{detective}"] },
+
+  { id:"c1u31", level:1, pts:20, title:"1.13 — Wrong Number <span class='tag'>CED 3.1</span>",
+    body:`<p>Users type their bank's correct web address, but their traffic is sent to an attacker's fake site. Investigators find the server that translates names to IP addresses is returning corrupted records.</p>
+          <p>What attack is this? Submit as <code>flag{two_words}</code>.</p>`,
+    hashes:["b1755d6d","ba0625d2","2c157bac"],
+    hints:["The corrupted system is the internet's phone book — the Domain Name System.","flag{dns_poisoning}"] },
+
+  { id:"c1u32", level:1, pts:20, title:"1.14 — Reading the Rules <span class='tag'>CED 3.4</span>",
+    body:`<p>A firewall processes rules top to bottom. Here is its access control list:</p>
+          <pre class="cipher">Rule 1: ALLOW  TCP  port 443   (HTTPS)
+Rule 2: ALLOW  TCP  port 80    (HTTP)
+Rule 3: DENY   TCP  port 23
+Rule 4: ALLOW  TCP  port 22    (SSH)</pre>
+          <p>Rule 3 blocks a legacy remote-login service infamous for sending everything — including passwords — unencrypted. Name the service: <code>flag{service}</code></p>`,
+    hashes:["a8dc14ed","b56414ee"],
+    hints:["Port 23's service is SSH's insecure ancestor from 1969.","flag{telnet}"] },
+
+  { id:"c1u33", level:1, pts:20, title:"1.15 — Silent Alarm <span class='tag'>CED 3.5</span>",
+    body:`<p>A network security system monitors traffic and <em>alerts</em> administrators when it spots suspicious activity — but it does not block anything itself.</p>
+          <p>What is this system called? Submit the acronym: <code>flag{acronym}</code></p>`,
+    hashes:["62184f31","e6a49e6a"],
+    hints:["Intrusion ___ System. It detects; its sibling the IPS prevents.","flag{ids}"] },
+
+  { id:"c1u34", level:1, pts:20, title:"1.16 — Divide and Defend <span class='tag'>CED 3.3</span>",
+    body:`<p>A school puts student devices, guest Wi-Fi, and staff systems on separate networks, so a compromise of one can't spread to the others.</p>
+          <p>What network defense practice is this? Submit as <code>flag{one_word}</code>.</p>`,
+    hashes:["8bb3aa11","21588a50"],
+    hints:["Like watertight compartments on a ship.","flag{segmentation}"] },
+
+  { id:"c19", level:1, pts:25, title:"1.17 — Mirror Mirror",
+    body:`<p>Sometimes the simplest obfuscation is the most disorienting. This flag has been... turned around.</p>
+          <div class="cipher">}esrever_ni{galf</div>`,
+    hashes:["bd81e597"],
+    hints:["Read it right-to-left.","CyberChef's 'Reverse' operation, or just type it backwards."] },
+
+  { id:"c110", level:1, pts:25, title:"1.18 — Speak L33t",
+    body:`<p>Hackers have written in "leetspeak" since the days of dial-up — swapping letters for lookalike numbers.</p>
+          <p>Translate this l33t word back to plain English and submit it: <code>flag{word}</code></p>
+          <div class="cipher">f1r3w4ll</div>`,
+    hashes:["e1571461"],
+    hints:["1=i, 3=e, 4=a. Sound it out.","It's a network defense device. flag{firewall}"] },
+
+  { id:"c111", level:1, pts:25, title:"1.19 — Sixty-Four Flavors",
+    body:`<p>An intercepted message looks like gibberish... but the mix of upper/lowercase letters, numbers, and occasional <code>=</code> padding is the classic signature of a famous <em>encoding</em> (not encryption!).</p>
+          <div class="cipher">ZmxhZ3tkM2MwZDNkX2xpazNfYV9wcjB9</div>
+          <p>Decode it to reveal the flag.</p>`,
+    hashes:["31050e29"],
+    hints:["The encoding is named after the number 64. CyberChef has a recipe for it.","In CyberChef, drag 'From Base64' into the recipe and paste the text."] },
+
+  // ═══════════ LEVEL 2 — FIELD WORK ═══════════
+  { id:"c21", level:2, pts:40, title:"2.1 — Et Tu?",
+    body:`<p>This message was encrypted with one of the oldest ciphers in history — a favorite of a certain Roman general. Every letter has been shifted by the same amount.</p>
+          <div class="cipher">iodj{hw_wx_euxwh}</div>
+          <p>The challenge title is a strong hint about both the cipher <em>and</em> the answer.</p>`,
+    hashes:["c17028b"],
+    hints:["Caesar cipher. The classic shift is 3 — slide each letter back 3 places.","CyberChef: 'ROT13' operation, set amount to −3 (or 23). Or do it by hand: i→f, o→l..."] },
+
+  { id:"c22", level:2, pts:45, title:"2.2 — Shift Happens",
+    body:`<p>Another Caesar cipher — but this time you <em>don't know the shift</em>. There are only 25 possibilities. Welcome to your first <b>brute-force attack</b>.</p>
+          <div class="cipher">mshn{iybal_mvyjl_dvyrz}</div>`,
+    hashes:["117b3d4"],
+    hints:["Try shifts until 'mshn' becomes 'flag'. CyberChef's 'ROT13 Brute Force' tries all 25 at once.","The shift is 7. Rotate each letter back 7 places."] },
+
+  { id:"c23", level:2, pts:40, title:"2.3 — X-Ray Vision",
+    body:`<p>Not every flag lives in a challenge box. Real security pros inspect what's <em>underneath</em> a web page.</p>
+          <p>A flag is hidden somewhere in this very page's HTML source code. Find it.</p>`,
+    hashes:["f0568448"],
+    hints:["Right-click the page → 'View Page Source' (or press Ctrl+U / Cmd+Option+U).","Look for HTML comments — they start with &lt;!-- . Search the source for 'flag'."] },
+
+  { id:"c24", level:2, pts:45, title:"2.4 — Something's Phishy",
+    body:`<p>A teacher in your district received this email. Something is off.</p>
+          <div class="email">
+            <div class="hdr"><b>From:</b> Midway ISD IT Support &lt;support@midway-isd-helpdesk.net&gt;<br>
+            <b>To:</b> all-staff@midwayisd.org<br>
+            <b>Subject:</b> URGENT: Your password expires in 2 hours</div>
+            Dear Staff Member,<br><br>
+            Due to a security upgrade, all passwords must be re-verified <b>immediately</b>. Failure to comply will result in permanent loss of access to your gradebook.<br><br>
+            <a href="#" onclick="return false;">Click here to verify your password now</a><br><br>
+            Regards,<br>IT Departmant
+          </div>
+          <p>The sender's domain doesn't match the district's real domain (<code>midwayisd.org</code>). Submit the <b>attacker's full domain</b> as the flag: <code>flag{domain.tld}</code></p>`,
+    hashes:["53aed1e7","60dede76"],
+    hints:["The domain is everything after the @ in the From address.","flag{midway-isd-helpdesk.net} — also note the urgency, the threat, and the typo. Classic phish."] },
+
+  { id:"c25", level:2, pts:50, title:"2.5 — Needle in the Logs",
+    body:`<p>Your server's SSH login log from this morning is below. One attacker tried to brute-force the <code>admin</code> account — and eventually got in.</p>
+          <pre class="cipher">Jul 14 08:01:12 srv01 sshd: Accepted password for jsmith from 10.20.4.15
+Jul 14 08:03:44 srv01 sshd: Accepted password for mlopez from 10.20.4.22
+Jul 14 08:11:02 srv01 sshd: Failed password for admin from 203.0.113.42
+Jul 14 08:11:05 srv01 sshd: Failed password for admin from 203.0.113.42
+Jul 14 08:11:09 srv01 sshd: Failed password for admin from 203.0.113.42
+Jul 14 08:12:31 srv01 sshd: Accepted password for tchen from 10.20.4.31
+Jul 14 08:11:13 srv01 sshd: Failed password for admin from 203.0.113.42
+Jul 14 08:11:18 srv01 sshd: Failed password for admin from 203.0.113.42
+Jul 14 08:11:24 srv01 sshd: Accepted password for admin from 203.0.113.42
+Jul 14 08:14:50 srv01 sshd: Accepted password for jsmith from 10.20.4.15</pre>
+          <p>Submit the attacker's IP address: <code>flag{x.x.x.x}</code></p>`,
+    hashes:["e46ff835"],
+    hints:["Look for repeated 'Failed password' lines from the same IP, followed by an 'Accepted'.","The internal 10.20.x.x logins are normal staff. The outsider is the flag."] },
+
+  { id:"c26", level:2, pts:40, title:"2.6 — Hexed",
+    body:`<p>Base64 isn't the only encoding in town. This message is written in <b>hexadecimal</b> — base 16, two characters per byte.</p>
+          <div class="cipher">66 6c 61 67 7b 68 65 78 5f 6d 61 72 6b 73 5f 74 68 65 5f 73 70 6f 74 7d</div>`,
+    hashes:["e6f2d1e2"],
+    hints:["CyberChef: 'From Hex'. Or note that 66 is ASCII for 'f', 6c is 'l'...","X marks the spot. So does hex."] },
+
+  { id:"c27", level:2, pts:40, title:"2.7 — Dots and Dashes",
+    body:`<p>The oldest digital encoding of them all, still in use since 1844. Decode this word and submit it as <code>flag{word}</code>.</p>
+          <div class="cipher">.... .- -.-. -.- . .-.</div>`,
+    hashes:["b48ee219"],
+    hints:["Morse code. Each letter is separated by a space.","H = ...., A = .-, and the word describes... you, today."] },
+
+  { id:"c28", level:2, pts:40, title:"2.8 — Percent Complete",
+    body:`<p>Web addresses can't contain certain characters, so browsers encode them. You've seen <code>%20</code> in URLs — that's a space. This flag got the same treatment.</p>
+          <div class="cipher">flag%7Bpercent_encoded%7D</div>`,
+    hashes:["fee3b569"],
+    hints:["This is URL (percent) encoding. CyberChef: 'URL Decode'.","%7B is { and %7D is }. Sometimes you can just read through it."] },
+
+  { id:"c29", level:2, pts:45, title:"2.9 — Backwards Alphabet",
+    body:`<p>This cipher is even older than Caesar's — it appears in the Hebrew Bible. The alphabet is simply <em>mirrored</em>: A↔Z, B↔Y, C↔X...</p>
+          <div class="cipher">uozt{nriili_zokszyvg}</div>
+          <p>Fittingly, the answer describes the technique.</p>`,
+    hashes:["d0d511ee"],
+    hints:["It's called the Atbash cipher. CyberChef has an 'Atbash Cipher' operation.","u→f, o→l, z→a, t→g... the first word decodes to 'flag'."] },
+
+  { id:"c210", level:2, pts:45, title:"2.10 — Hash Browns",
+    body:`<p>Systems don't store your password — they store its <b>hash</b>, a one-way fingerprint. But if your password is common, attackers can look the fingerprint up.</p>
+          <p>This is the MD5 hash of one of the most common (and worst) passwords on Earth:</p>
+          <div class="cipher">5f4dcc3b5aa765d61d8327deb882cf99</div>
+          <p>Recover the password and submit it as <code>flag{password_here}</code>.</p>`,
+    hashes:["e5e72f70"],
+    hints:["Paste the hash into a lookup site like crackstation.net — or just guess the world's worst password and check it.","The worst password on Earth is, of course, 'password'."] },
+
+  { id:"c211", level:2, pts:40, title:"2.11 — The Twin",
+    body:`<p>At the airport, your laptop shows two networks:</p>
+          <pre class="cipher">Airport_Free_WiFi        🔒 (known network)
+Airport_Free_WiFi         (open, stronger signal)</pre>
+          <p>The second one is an attacker's rogue access point impersonating the real one to intercept traffic. What is this attack called? Submit as <code>flag{two_words}</code>.</p>`,
+    hashes:["f0472882"],
+    hints:["The rogue network is an identical copy — like a sibling.","flag{evil_twin}"] },
+
+  { id:"c212", level:2, pts:45, title:"2.12 — Now You See Me",
+    body:`<p>This challenge contains a flag that is on your screen <em>right now</em>. You just can't see it. Trust me, it's here.</p>
+          <p>Invisible ink, digital edition: <span style="color:transparent;">flag{hidden_in_plain_sight}</span> Try interacting with this paragraph.</p>`,
+    hashes:["1ac609e6"],
+    hints:["Highlight (click and drag across) the text in this challenge.","The flag's text color is transparent. Selecting it makes it visible — so does Inspect Element."] },
+
+  { id:"c213", level:2, pts:45, title:"2.13 — Console Cowboy",
+    body:`<p>Every browser ships with a full developer toolkit. Time to use it like a pro.</p>
+          <p>Open the <b>DevTools console</b> (F12 or Ctrl+Shift+J, then the "Console" tab), type <code>revealFlag()</code> and press Enter.</p>`,
+    hashes:["dff91e08"],
+    hints:["F12 opens DevTools. Click the 'Console' tab. Type exactly: revealFlag() — parentheses included.","The console runs JavaScript. revealFlag() is a function this page defines, waiting to be called."] },
+
+  // ═══════════ LEVEL 3 — DEEP WATER ═══════════
+  { id:"c31", level:3, pts:60, title:"3.1 — Machine Language",
+    body:`<p>Computers speak in bits. This message is ASCII text written in binary — 8 bits per character.</p>
+          <div class="cipher">01101111 01110111 01101110 00110011 01100100</div>
+          <p>Decode it, then wrap the result in flag format: <code>flag{result}</code></p>`,
+    hashes:["434af38e"],
+    hints:["Each 8-bit group is one character. CyberChef's 'From Binary' does this instantly.","The decoded word is leetspeak. Keep the number in it: flag{...3d}"] },
+
+  { id:"c32", level:3, pts:65, title:"3.2 — By the Numbers",
+    body:`<p>Binary and hex aren't the only ways to write ASCII. These are plain <b>decimal</b> character codes.</p>
+          <div class="cipher">114 48 48 116</div>
+          <p>Decode, then submit as <code>flag{result}</code>.</p>`,
+    hashes:["a33f32c9"],
+    hints:["Look up an ASCII table: 114 = 'r', 48 = '0'... CyberChef: 'From Decimal'.","The answer is what every hacker wants on a Linux box: flag{r00t}"] },
+
+  { id:"c33", level:3, pts:75, title:"3.3 — Layered Like an Onion",
+    body:`<p>Real attackers layer their obfuscation. This message has been encoded <b>twice</b>. Peel one layer, and you'll find another puzzle underneath.</p>
+          <div class="cipher">c3ludHt5bmxyZXJxX3l2eHJfbmFfYmF2YmF9</div>
+          <p>Two layers. Two different techniques. Both appeared earlier in this CTF.</p>`,
+    hashes:["2a3a343f"],
+    hints:["Layer 1 is Base64. Decoding it gives you something that STARTS with 'synt{' — which is not yet the flag.","Layer 2 is a rotation cipher. 'synt' → 'flag' is a shift of exactly 13 (ROT13)."] },
+
+  { id:"c34", level:3, pts:70, title:"3.4 — Double Vision",
+    body:`<p>If encoding something once hides it, why not do it twice? This flag was Base64-encoded... and then the <em>result</em> was Base64-encoded again.</p>
+          <div class="cipher">Wm14aFozdGtiM1ZpYkdWZmRISnZkV0pzWlgwPQ==</div>`,
+    hashes:["28215a72"],
+    hints:["Decode from Base64. Does the output look like Base64 again? Then decode again.","In CyberChef, stack 'From Base64' twice in the same recipe."] },
+
+  { id:"c35", level:3, pts:80, title:"3.5 — Le Chiffre Indéchiffrable",
+    body:`<p>The Vigenère cipher resisted codebreakers for 300 years. It's a Caesar cipher where the shift <em>changes every letter</em>, driven by a keyword.</p>
+          <div class="cipher">ejbwjkabp_ttwqxf</div>
+          <p>The keyword is the subject of this whole institute: <code>CYBER</code>. Decrypt (letters only — the underscore stays), then submit as <code>flag{result}</code>.</p>`,
+    hashes:["46ea9b9a"],
+    hints:["CyberChef: 'Vigenère Decode' with key CYBER. Note: the ciphertext is only what's inside the flag — add the flag{ } wrapper yourself.","The answer is two words describing this whole category of pre-computer ciphers."] },
+
+  { id:"c36", level:3, pts:70, title:"3.6 — Return to Sender",
+    body:`<p>Email headers record the true path a message traveled — no matter what the "From" line claims. A suspicious email arrived with these full headers:</p>
+          <pre class="cipher">Return-Path: &lt;bounce@prize-winner-alerts.com&gt;
+Received: from mail.midwayisd.org (localhost [127.0.0.1])
+    by mail.midwayisd.org; Tue, 14 Jul 2026 09:12:44 -0500
+Received: from smtp-relay.prize-winner-alerts.com
+    by mail.midwayisd.org; Tue, 14 Jul 2026 09:12:41 -0500
+X-Originating-IP: [198.51.100.7]
+From: "Midway ISD Payroll" &lt;payroll@midwayisd.org&gt;
+Subject: You have won a $500 staff bonus!</pre>
+          <p>The From line is spoofed. Submit the IP address the email <em>actually</em> originated from: <code>flag{x.x.x.x}</code></p>`,
+    hashes:["67e20c13"],
+    hints:["One header line literally names the originating IP.","X-Originating-IP — ignore 127.0.0.1, that's the server talking to itself."] },
+
+  { id:"c37", level:3, pts:75, title:"3.7 — Between the Lines",
+    body:`<p>A security analyst suspected her email was monitored, so she hid a message inside an ordinary memo. Find it.</p>
+          <pre class="cipher">MEMO — Security Posture Review
+
+Data is the most valuable asset most organizations own.
+Every adversary, from script kiddies to state actors, wants it.
+Firewalls and filters form the outer wall, but walls are never enough.
+Encryption protects information even when other controls fail.
+Network monitoring catches intruders who slip past the perimeter.
+Security awareness training turns every employee into a sensor.
+Each layer matters, because attackers only need one gap.</pre>
+          <p>Submit the hidden word: <code>flag{word}</code></p>`,
+    hashes:["68a4ab15"],
+    hints:["The message is hidden in plain sight — steganography doesn't need images.","Read only the FIRST letter of each sentence, top to bottom."] },
+
+  { id:"c38", level:3, pts:80, title:"3.8 — Old School",
+    body:`<p>Before smartphones, texting meant <b>multi-tap</b>: pressing a number key repeatedly to cycle through its letters. Key 2 = A, B, C. Press it twice for B, three times for C.</p>
+          <div class="cipher">222 666 3 33</div>
+          <p>Decode this word and submit as <code>flag{word}</code>. (Each group is one letter; the count of digits is the number of presses.)</p>`,
+    hashes:["a42b2602"],
+    hints:["Find a picture of an old phone keypad. 222 = press key 2 three times = C.","666 = O, 3 = D, 33 = E. What do programmers write?"] },
+
+  { id:"c39", level:3, pts:60, title:"3.9 — Moving Target <span class='tag'>CED 1.1.A.7</span>",
+    body:`<p>Security analysts notice that adversaries frequently change their techniques, tools, and methods to avoid detection. Defenders must keep adapting because adversaries constantly evolve their ________.</p>
+          <p>Submit the standard cybersecurity acronym (not the spelled-out words): <code>flag{acronym}</code></p>`,
+    hashes:["a3cdccec","620dfe7f"],
+    hints:["Three letters. Stands for Tactics, Techniques, and Procedures.","flag{ttps} (or flag{ttp})"] },
+
+  { id:"c310", level:3, pts:100, title:"3.10 — THE GAUNTLET 👑",
+    body:`<p>The final boss. Four puzzles, four teammates — each person takes one part. The flag is all four answers combined:</p>
+          <p style="text-align:center;"><code>flag{word1_word2_word3_word4}</code></p>
+          <div class="parts">
+            <div class="part"><b>PART 1 — Base64</b><code>bmV2ZXI=</code></div>
+            <div class="part"><b>PART 2 — Caesar, shift 3</b><code>wuxvw</code></div>
+            <div class="part"><b>PART 3 — Reversed</b><code>syawla</code></div>
+            <div class="part"><b>PART 4 — Binary</b><code>01110110 01100101 01110010 01101001 01100110 01111001</code></div>
+          </div>
+          <p>Bonus glory (no points, just honor): the four words name a modern security model. Say it aloud when you solve it.</p>`,
+    hashes:["13bc1ac8"],
+    hints:["Every technique here appeared earlier in the CTF. Divide and conquer, then assemble in order 1_2_3_4.","The phrase is the motto of the Zero Trust security model."] },
+];
+
+const LEVELS = [
+  { n:0, cls:"lv0", name:"LEVEL 0 — Boot Camp", desc:"Learn the mechanics. Everyone scores here." },
+  { n:1, cls:"lv1", name:"LEVEL 1 — Warm-Up", desc:"CED scenarios, cyber trivia, and easy decodes. Build confidence." },
+  { n:2, cls:"lv2", name:"LEVEL 2 — Field Work", desc:"Ciphers, phishing, logs, hashes, and hidden places." },
+  { n:3, cls:"lv3", name:"LEVEL 3 — Deep Water", desc:"Multi-step puzzles. Expect to struggle. That's the point." },
+];
+
+let state = { team:"", score:0, solved:[], hintsUsed:{}, attempts:{}, solveTimes:{}, started:false, endTime:null };
+
+function save() { try { localStorage.setItem("apsi_ctf", JSON.stringify(state)); } catch(e){} }
+function load() { try { const s = localStorage.getItem("apsi_ctf"); if (s) state = Object.assign(state, JSON.parse(s)); } catch(e){} }
+
+function normalize(s) { return s.trim().toLowerCase().replace(/\s+/g,""); }
+
+function render() {
+  const root = document.getElementById("challenges");
+  root.innerHTML = "";
+  for (const lv of LEVELS) {
+    const items = CHALLENGES.filter(c => c.level === lv.n);
+    const solvedInLevel = items.filter(c => state.solved.includes(c.id)).length;
+    const hd = document.createElement("div");
+    hd.className = "level-header " + lv.cls;
+    hd.innerHTML = `<h2>${lv.name} <span style="font-size:0.75em;color:var(--dim);">(${solvedInLevel}/${items.length})</span></h2><span>${lv.desc}</span>`;
+    root.appendChild(hd);
+    for (const c of items) {
+      const solved = state.solved.includes(c.id);
+      const card = document.createElement("div");
+      card.className = "card" + (solved ? " solved" : "");
+      card.id = "card_" + c.id;
+      const hintsShown = state.hintsUsed[c.id] || 0;
+      let hintHtml = "";
+      for (let i = 0; i < hintsShown && i < c.hints.length; i++)
+        hintHtml += `<div class="hintbox">💡 Hint ${i+1}: ${c.hints[i]}</div>`;
+      let hintBtn = "";
+      if (!solved && hintsShown < c.hints.length) {
+        const cost = hintsShown === 0 ? "free" : "−10 pts";
+        hintBtn = `<div class="hintrow"><button class="hintbtn" onclick="useHint('${c.id}')">💡 Hint ${hintsShown+1} (${cost})</button></div>`;
+      }
+      card.innerHTML = `
+        <div class="card-head" onclick="toggle('${c.id}')">
+          <span class="title">${c.title}</span><span class="pts">${solved ? "CAPTURED" : c.pts + " pts"}</span>
+        </div>
+        <div class="card-body">
+          ${c.body}
+          ${solved ? '<p style="color:var(--green);font-family:Consolas,monospace;">✔ Flag captured!</p>' : `
+          <div class="flagrow">
+            <input type="text" id="in_${c.id}" placeholder="flag{...}" onkeydown="if(event.key==='Enter')submitFlag('${c.id}')">
+            <button onclick="submitFlag('${c.id}')">Submit</button>
+          </div>
+          <div class="feedback" id="fb_${c.id}"></div>`}
+          ${hintHtml}${hintBtn}
+        </div>`;
+      root.appendChild(card);
+    }
+  }
+  document.getElementById("score").textContent = state.score;
+  document.getElementById("solvedCount").textContent = state.solved.length;
+  document.getElementById("totalCount").textContent = CHALLENGES.length;
+  document.getElementById("teamName").textContent = state.team || "—";
+  document.getElementById("winBanner").style.display = state.solved.length === CHALLENGES.length ? "block" : "none";
+}
+
+function toggle(id) {
+  document.getElementById("card_" + id).classList.toggle("open");
+}
+
+function submitFlag(id) {
+  const c = CHALLENGES.find(x => x.id === id);
+  const inp = document.getElementById("in_" + id);
+  const fb = document.getElementById("fb_" + id);
+  const guess = normalize(inp.value);
+  if (!guess) return;
+  if (c.hashes.includes(djb2(guess))) {
+    state.score += c.pts;
+    state.solved.push(id);
+    state.solveTimes[id] = new Date().toTimeString().slice(0,8);
+    save();
+    render();
+    document.getElementById("card_" + id).classList.add("open");
+  } else {
+    state.attempts[id] = (state.attempts[id] || 0) + 1;
+    save();
+    fb.textContent = "✘ Incorrect — check format: flag{...}. Try again. (Wrong attempts here: " + state.attempts[id] + ")";
+    fb.className = "feedback bad";
+    inp.value = "";
+  }
+}
+
+function useHint(id) {
+  const used = state.hintsUsed[id] || 0;
+  if (used >= 1) {
+    if (!confirm("Hint 2 costs 10 points. Reveal it?")) return;
+    state.score = Math.max(0, state.score - 10);
+  }
+  state.hintsUsed[id] = used + 1;
+  save();
+  render();
+  document.getElementById("card_" + id).classList.add("open");
+}
+
+function registerTeam() {
+  const v = document.getElementById("teamInput").value.trim();
+  if (!v) return;
+  state.team = v;
+  save();
+  document.getElementById("teamModal").style.display = "none";
+  render();
+}
+
+let timerInterval = null;
+function startTimer() {
+  if (!state.endTime) { state.endTime = Date.now() + 60*60*1000; save(); }
+  document.getElementById("startBtn").style.display = "none";
+  tick();
+  timerInterval = setInterval(tick, 1000);
+}
+function tick() {
+  const left = Math.max(0, state.endTime - Date.now());
+  const m = Math.floor(left/60000), s = Math.floor((left%60000)/1000);
+  document.getElementById("timeLeft").textContent = `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+  const t = document.getElementById("timer");
+  t.className = left < 5*60*1000 ? "stat danger" : left < 15*60*1000 ? "stat warning" : "stat";
+  if (left <= 0) { clearInterval(timerInterval); document.getElementById("timeLeft").textContent = "TIME!"; }
+}
+
+function showScorecard() {
+  const strip = s => s.replace(/<[^>]*>/g, "");
+  let lines = [];
+  lines.push("═══ APSI CYBER CTF — SCORECARD ═══");
+  lines.push("Team:    " + (state.team || "(unregistered)"));
+  lines.push("Score:   " + state.score);
+  lines.push("Solved:  " + state.solved.length + "/" + CHALLENGES.length);
+  lines.push("Report:  " + new Date().toLocaleString());
+  lines.push("");
+  lines.push("CHALLENGE                                SOLVED      WRONG  HINTS");
+  for (const c of CHALLENGES) {
+    const title = strip(c.title).padEnd(40).slice(0,40);
+    const solved = state.solved.includes(c.id) ? ("✔ " + (state.solveTimes[c.id] || "")).padEnd(12) : "—".padEnd(12);
+    const wrong = String(state.attempts[c.id] || 0).padStart(5);
+    const hints = String(state.hintsUsed[c.id] || 0).padStart(6);
+    lines.push(title + solved + wrong + hints);
+  }
+  lines.push("");
+  const core = state.team + "|" + state.score + "|" + state.solved.slice().sort().join(",");
+  lines.push("Integrity code: " + djb2(core).toUpperCase());
+  document.getElementById("scoreText").value = lines.join("\n");
+  document.getElementById("scoreModal").style.display = "flex";
+}
+
+function copyScorecard() {
+  const ta = document.getElementById("scoreText");
+  ta.select();
+  try { navigator.clipboard.writeText(ta.value); } catch(e) { document.execCommand("copy"); }
+  alert("Scorecard copied! Paste it into the form / email your instructor gave you.");
+}
+
+function resetGame() {
+  if (!confirm("Reset ALL progress for this team?")) return;
+  try { localStorage.removeItem("apsi_ctf"); } catch(e){}
+  location.reload();
+}
+
+// init
+load();
+if (state.team) document.getElementById("teamModal").style.display = "none";
+if (state.endTime && state.endTime > Date.now()) { document.getElementById("startBtn").style.display = "none"; timerInterval = setInterval(tick, 1000); tick(); }
+else if (state.endTime) { document.getElementById("startBtn").style.display = "none"; document.getElementById("timeLeft").textContent = "TIME!"; }
+render();
+</script>
+</body>
+</html>
